@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DeepSeek Token Revenue Calculator</title>
+<style>
+  :root{
+    --bg:#ffffff; --surface:#f6f5f1; --text:#1d1c1a; --muted:#65635d;
+    --border:rgba(0,0,0,0.12); --accent:#1d9e75; --accent-text:#0f6e56;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#1f1e1c; --surface:#2a2926; --text:#f1efe8; --muted:#b4b2a9;
+      --border:rgba(255,255,255,0.14); --accent:#5dcaa5; --accent-text:#9fe1cb;
+    }
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    line-height:1.6; padding:2rem 1rem;
+  }
+  .wrap{max-width:640px; margin:0 auto;}
+  h1{font-size:22px; font-weight:600; margin:0 0 4px;}
+  .sub{color:var(--muted); font-size:14px; margin:0 0 1.75rem;}
+  label{display:block; font-size:13px; color:var(--muted); margin-bottom:4px;}
+  input[type=number]{
+    width:100%; height:38px; padding:0 10px; font-size:15px;
+    background:var(--bg); color:var(--text);
+    border:1px solid var(--border); border-radius:8px;
+  }
+  input[type=number]:focus{outline:none; border-color:var(--accent); box-shadow:0 0 0 2px var(--accent);}
+  .grid3{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin-bottom:1.25rem;}
+  .sliderrow{display:flex; align-items:center; gap:12px; margin-bottom:.5rem;}
+  input[type=range]{flex:1; accent-color:var(--accent);}
+  .multout{font-size:14px; font-weight:600; min-width:96px; text-align:right;}
+  .presets{display:flex; gap:8px; margin-bottom:1.5rem; flex-wrap:wrap;}
+  button{
+    font-size:14px; padding:7px 14px; cursor:pointer;
+    background:transparent; color:var(--text);
+    border:1px solid var(--border); border-radius:8px;
+  }
+  button:hover{background:var(--surface);}
+  button:active{transform:scale(0.98);}
+  .cards{display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; margin-bottom:1.25rem;}
+  .card{background:var(--surface); border-radius:8px; padding:1rem;}
+  .card .lbl{font-size:13px; color:var(--muted);}
+  .card .val{font-size:26px; font-weight:600; margin-top:4px;}
+  .breakdown{font-size:13px; color:var(--muted); line-height:1.7;}
+  .foot{font-size:12px; color:var(--muted); margin-top:1.75rem; padding-top:1rem; border-top:1px solid var(--border);}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>DeepSeek token revenue calculator</h1>
+  <p class="sub">Enter per-million-token prices and a traffic multiplier to project monthly and yearly income against the projected DeepSeek traffic.</p>
+
+  <div class="grid3">
+    <div>
+      <label for="pIn">Input $/1M (read)</label>
+      <input id="pIn" type="number" step="0.001" min="0" value="0.435">
+    </div>
+    <div>
+      <label for="pCache">Cache hit $/1M</label>
+      <input id="pCache" type="number" step="0.001" min="0" value="0.004">
+    </div>
+    <div>
+      <label for="pOut">Output $/1M</label>
+      <input id="pOut" type="number" step="0.001" min="0" value="0.87">
+    </div>
+  </div>
+
+  <div class="sliderrow">
+    <label for="mult" style="margin:0; white-space:nowrap;">Traffic multiplier</label>
+    <input id="mult" type="range" min="0.5" max="3" step="0.1" value="2.5">
+    <span id="multOut" class="multout">2.5&times; &middot; +150%</span>
+  </div>
+  <div class="presets">
+    <button id="bBase" type="button">Base 1.0&times;</button>
+    <button id="b50" type="button">+50%</button>
+    <button id="b150" type="button">+150%</button>
+  </div>
+
+  <div class="cards">
+    <div class="card">
+      <div class="lbl">Projected monthly income</div>
+      <div id="incMonth" class="val">$0</div>
+    </div>
+    <div class="card">
+      <div class="lbl">Projected yearly income</div>
+      <div id="incYear" class="val">$0</div>
+    </div>
+  </div>
+
+  <div id="breakdown" class="breakdown"></div>
+
+  <div class="foot">
+    Basis: projected weekly traffic at 1.0&times; = 72.6B read, 214.9B cache-hit, 2.3B output tokens, scaled by the multiplier and &times; 4.348 weeks/month. Read tokens priced at Input, cache-hit at Cache hit, output at Output. Defaults shown are DeepSeek first-party rates.
+  </div>
+</div>
+<script>
+(function(){
+  var WPM=4.348, READ=72.612, CACHE=214.884, OUT=2.32;
+  var $=function(id){return document.getElementById(id);};
+  var fmt=function(n){return '$'+Math.round(n).toLocaleString('en-US');};
+  var fmtB=function(n){return n.toLocaleString('en-US',{maximumFractionDigits:0})+'B';};
+  function calc(){
+    var pi=parseFloat($('pIn').value)||0, pc=parseFloat($('pCache').value)||0, po=parseFloat($('pOut').value)||0;
+    var m=parseFloat($('mult').value)||0;
+    var rB=READ*m*WPM, cB=CACHE*m*WPM, oB=OUT*m*WPM;
+    var month=1000*(pi*rB + pc*cB + po*oB);
+    var label=m.toFixed(1)+'×';
+    if(Math.abs(m-1)<0.001) label+=' · base';
+    else if(Math.abs(m-1.5)<0.001) label+=' · +50%';
+    else if(Math.abs(m-2.5)<0.001) label+=' · +150%';
+    else label+=' · custom';
+    $('multOut').textContent=label;
+    $('incMonth').textContent=fmt(month);
+    $('incYear').textContent=fmt(month*12);
+    $('breakdown').innerHTML='Monthly token volume at '+m.toFixed(1)+'×: '+fmtB(rB)+' read · '+fmtB(cB)+' cache-hit · '+fmtB(oB)+' output.<br>Income split: read '+fmt(1000*pi*rB)+' · cache '+fmt(1000*pc*cB)+' · output '+fmt(1000*po*oB)+'.';
+  }
+  ['pIn','pCache','pOut','mult'].forEach(function(id){$(id).addEventListener('input',calc);});
+  $('bBase').addEventListener('click',function(){$('mult').value=1;calc();});
+  $('b50').addEventListener('click',function(){$('mult').value=1.5;calc();});
+  $('b150').addEventListener('click',function(){$('mult').value=2.5;calc();});
+  calc();
+})();
+</script>
+</body>
+</html>
